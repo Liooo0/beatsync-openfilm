@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from beatsync_openfilm.cli import _positive_fps
-from beatsync_openfilm.errors import ContractError
+from beatsync_openfilm.errors import ContractError, TimelineError
 from beatsync_openfilm.openfilm import (
     project_fps,
     to_openfilm_timeline,
@@ -215,3 +215,40 @@ class TestOpenfilmValidatorRejectsBadFps:
         of = self._mutate(bgm, clips_dir)
         of["project"].pop("fps_exact")
         assert validate_openfilm_timeline(of) == []
+
+
+class TestSubOneFpsRejectedEarly:
+    """小于 1 的帧率必须在入口就被拒绝。
+
+    回归：0.4 / 0.5 fps 曾经能一路规划到底，直到 to_openfilm_timeline 才
+    报「project.fps 必须是正整数」——错误离输入太远，用户根本不知道是 fps 的问题。
+    现在 build_timeline 入口直接拒绝，信息里点名是 OpenFilm 契约的限制。
+    """
+
+    @pytest.mark.parametrize("fps", [0.001, 0.4, 0.5, 0.9, 0.999])
+    def test_sub_one_fps_rejected(self, bgm, clips_dir, fps: float) -> None:
+        with pytest.raises(TimelineError) as exc:
+            build_timeline(bgm, clips_dir, target_sec=4.0, fps=fps)
+        msg = str(exc.value)
+        assert "fps 必须 >= 1" in msg, msg
+        assert "OpenFilm" in msg, "错误信息应当说明这是契约限制: %s" % msg
+
+    @pytest.mark.parametrize("fps", [1.0, 23.976, 24.0, 29.97, 30.0, 60.0])
+    def test_fps_at_or_above_one_accepted(self, bgm, clips_dir, fps: float) -> None:
+        tl = build_timeline(bgm, clips_dir, target_sec=4.0, fps=fps,
+                            min_shot_sec=0.5, max_shot_sec=2.0,
+                            min_section_sec=1.0)
+        assert tl["project"]["fps_exact"] == pytest.approx(fps)
+
+    def test_cli_rejects_sub_one_fps_before_planning(self, clips_dir, bgm,
+                                                     tmp_path, capsys) -> None:
+        """CLI 应该在 build 阶段就失败，而不是跑完分析再炸。"""
+        from beatsync_openfilm.cli import main as cli_main
+
+        rc = cli_main([
+            "build", "--bgm", str(bgm), "--clips-dir", str(clips_dir),
+            "--out-dir", str(tmp_path / "out"), "--fps", "0.5",
+        ])
+        assert rc == 2, "应当返回 2（用户输入错误）"
+        err = capsys.readouterr().err
+        assert "fps 必须 >= 1" in err, err

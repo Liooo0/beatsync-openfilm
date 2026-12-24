@@ -465,6 +465,14 @@ def build_timeline(
         raise TimelineError("aspect 只能是 16:9 或 9:16")
     if fps <= 0:
         raise TimelineError("fps 必须为正数")
+    # OpenFilm 契约要求 fps 是正整数。小于 1 的帧率（0.4/0.5）能一路规划到底，
+    # 直到最后写 OpenFilm 契约时才炸——错误离输入太远，用户不知道是哪一步错了。
+    # 在入口就拦住，并说清楚这是契约限制而不是引擎限制。
+    if fps < 1.0:
+        raise TimelineError(
+            "fps 必须 >= 1：OpenFilm 契约的 project.fps 是正整数，"
+            "低于 1 的帧率无法表达（收到 %s）" % fps
+        )
     if width is None:
         width = 1920 if aspect == "16:9" else 1080
     if height is None:

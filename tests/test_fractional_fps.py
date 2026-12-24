@@ -17,7 +17,11 @@ import pytest
 
 from beatsync_openfilm.cli import _positive_fps
 from beatsync_openfilm.errors import ContractError
-from beatsync_openfilm.openfilm import project_fps
+from beatsync_openfilm.openfilm import (
+    project_fps,
+    to_openfilm_timeline,
+    validate_openfilm_timeline,
+)
 from beatsync_openfilm.timeline import build_timeline, verify_timeline, write_json
 
 def _build(bgm: Path, clips_dir: Path, fps: float) -> dict:
@@ -136,3 +140,78 @@ class TestEndToEndFractional:
                 "非整数帧率下两种换算应该可见地不同（drift=%.6fs, rel=%.2e）"
                 % (drift, rel)
             )
+
+
+class TestOpenfilmContractCarriesFpsExact:
+    """下游契约必须同时带整数 fps 和精确值。
+
+    OpenFilm 渲染器只认整数 fps，但把 23.976 直接写进 ``project.fps`` 会让任何
+    读它的下游一头雾水（渲染器取整、脚本按 23.976 算，两边对不上）。契约里明确
+    拆成 ``fps``（整数）和 ``fps_exact``（真值）。
+    """
+
+    def test_integer_fps_is_written(self, bgm, clips_dir) -> None:
+        tl = _build(bgm, clips_dir, 23.976)
+        of = to_openfilm_timeline(tl)
+        assert of["project"]["fps"] == 24
+        assert isinstance(of["project"]["fps"], int)
+
+    def test_exact_value_is_preserved(self, bgm, clips_dir) -> None:
+        tl = _build(bgm, clips_dir, 23.976)
+        of = to_openfilm_timeline(tl)
+        assert of["project"]["fps_exact"] == pytest.approx(23.976, abs=1e-6)
+
+    @pytest.mark.parametrize("fps", [23.976, 29.97, 59.94])
+    def test_ntsc_rates_round_to_nearest_integer(self, bgm, clips_dir, fps: float) -> None:
+        tl = _build(bgm, clips_dir, fps)
+        of = to_openfilm_timeline(tl)
+        assert of["project"]["fps"] == int(round(fps))
+        assert of["project"]["fps_exact"] == pytest.approx(fps, abs=1e-6)
+
+    def test_integer_rate_keeps_clean_values(self, bgm, clips_dir) -> None:
+        """整数帧率下 fps_exact 不该冒出 30.000001 之类的噪声。"""
+        tl = _build(bgm, clips_dir, 30.0)
+        of = to_openfilm_timeline(tl)
+        assert of["project"]["fps"] == 30
+        assert of["project"]["fps_exact"] == 30.0
+
+    def test_generated_contract_validates(self, bgm, clips_dir) -> None:
+        tl = _build(bgm, clips_dir, 23.976)
+        assert validate_openfilm_timeline(to_openfilm_timeline(tl)) == []
+
+
+class TestOpenfilmValidatorRejectsBadFps:
+    """校验器必须拦住「把小数写进 fps」这类错误。"""
+
+    def _mutate(self, bgm, clips_dir, **changes):
+        of = to_openfilm_timeline(_build(bgm, clips_dir, 23.976))
+        of["project"].update(changes)
+        return of
+
+    def test_fractional_fps_in_fps_field_is_rejected(self, bgm, clips_dir) -> None:
+        of = self._mutate(bgm, clips_dir, fps=23.976)
+        errors = validate_openfilm_timeline(of)
+        assert any("整数" in e for e in errors), errors
+
+    def test_non_positive_fps_exact_is_rejected(self, bgm, clips_dir) -> None:
+        for bad in (0, -1, 0.0):
+            of = self._mutate(bgm, clips_dir, fps_exact=bad)
+            errors = validate_openfilm_timeline(of)
+            assert any("fps_exact" in e for e in errors), (bad, errors)
+
+    def test_non_numeric_fps_exact_is_rejected(self, bgm, clips_dir) -> None:
+        of = self._mutate(bgm, clips_dir, fps_exact="23.976")
+        errors = validate_openfilm_timeline(of)
+        assert any("fps_exact" in e for e in errors), errors
+
+    def test_fps_exact_that_rounds_elsewhere_is_rejected(self, bgm, clips_dir) -> None:
+        """fps=24 配 fps_exact=23.0 是明显的写错（23.0 应该配 23）。"""
+        of = self._mutate(bgm, clips_dir, fps=24, fps_exact=23.0)
+        errors = validate_openfilm_timeline(of)
+        assert any("四舍五入" in e for e in errors), errors
+
+    def test_omitting_fps_exact_is_still_valid(self, bgm, clips_dir) -> None:
+        """fps_exact 是可选字段：整数帧率的外部手写契约不该被拒。"""
+        of = self._mutate(bgm, clips_dir)
+        of["project"].pop("fps_exact")
+        assert validate_openfilm_timeline(of) == []

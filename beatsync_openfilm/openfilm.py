@@ -185,6 +185,20 @@ def validate_openfilm_timeline(cfg: Dict[str, Any]) -> List[str]:
     fps = project.get("fps")
     if not _is_num(fps) or int(fps) <= 0:
         errors.append("project.fps 必须是正整数")
+    elif float(fps) != float(int(fps)):
+        # 渲染器只认整数；非整数必须走 fps_exact，写进 fps 会被静默取整。
+        errors.append("project.fps 必须是整数（非整数帧率请写 fps_exact）")
+    exact = project.get("fps_exact")
+    if exact is not None:
+        if not _is_num(exact) or float(exact) <= 0:
+            errors.append("project.fps_exact 必须是正数")
+        elif _is_num(fps) and round(float(exact)) != int(fps):
+            # fps_exact 四舍五入后必须等于 fps。23.976 → 24 ✓；23.976 配 23 ✗；
+            # 23.0 配 24 ✗。比「差值小于 1」更准，也不会放过 24 配 23.0 这种。
+            errors.append(
+                "project.fps_exact 四舍五入后应等于 fps（%s vs %s）"
+                % (int(round(float(exact))), int(fps))
+            )
     if project.get("aspect") not in ASPECTS:
         errors.append("project.aspect 必须是 16:9 或 9:16")
     for key in ("w", "h"):
@@ -474,10 +488,14 @@ def to_openfilm_timeline(
     render_cfg = dict(DEFAULT_RENDER)
     if render:
         render_cfg.update(render)
+    # OpenFilm 渲染器只认整数 fps。非整数帧率（23.976/29.97）在这里必须取整，
+    # 真值另存 fps_exact，让下游能做精确换算而不必反推。
+    fps_int = int(round(fps))
     openfilm = {
         "version": 1,
         "project": {
-            "fps": fps,
+            "fps": fps_int,
+            "fps_exact": round(float(fps), 6),
             "aspect": str(project["aspect"]),
             "w": int(project["w"]),
             "h": int(project["h"]),

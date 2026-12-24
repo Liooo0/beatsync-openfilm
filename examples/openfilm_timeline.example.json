@@ -1,0 +1,136 @@
+{
+ "version": 1,
+ "project": {
+  "fps": 30,
+  "aspect": "16:9",
+  "w": 1920,
+  "h": 1080
+ },
+ "bgm": {
+  "src": "work/acceptance/e2e/media/bgm_120bpm_24s.wav",
+  "bpm": 117.454,
+  "in_f": 0,
+  "out_f": 660,
+  "fade_out_f": 45,
+  "sections": []
+ },
+ "clips": [
+  {
+   "id": "s0001",
+   "src": "work/acceptance/e2e/media/clips/clip_01.mp4",
+   "name": "clip_01.mp4",
+   "src_in_f": 0,
+   "src_out_f": 106,
+   "tl_at_f": 0,
+   "tl_out_f": 106,
+   "speed": 1.0,
+   "section": "low",
+   "beats": []
+  },
+  {
+   "id": "s0002",
+   "src": "work/acceptance/e2e/media/clips/clip_02.mp4",
+   "name": "clip_02.mp4",
+   "src_in_f": 0,
+   "src_out_f": 105,
+   "tl_at_f": 106,
+   "tl_out_f": 211,
+   "speed": 1.0,
+   "section": "low",
+   "beats": []
+  },
+  {
+   "id": "s0003",
+   "src": "work/acceptance/e2e/media/clips/clip_03.mp4",
+   "name": "clip_03.mp4",
+   "src_in_f": 0,
+   "src_out_f": 120,
+   "tl_at_f": 211,
+   "tl_out_f": 331,
+   "speed": 1.0,
+   "section": "low",
+   "beats": []
+  },
+  {
+   "id": "s0004",
+   "src": "work/acceptance/e2e/media/clips/clip_04.mp4",
+   "name": "clip_04.mp4",
+   "src_in_f": 0,
+   "src_out_f": 75,
+   "tl_at_f": 331,
+   "tl_out_f": 406,
+   "speed": 1.0,
+   "section": "mid",
+   "beats": []
+  },
+  {
+   "id": "s0005",
+   "src": "work/acceptance/e2e/media/clips/clip_02.mp4",
+   "name": "clip_02.mp4",
+   "src_in_f": 105,
+   "src_out_f": 180,
+   "tl_at_f": 406,
+   "tl_out_f": 481,
+   "speed": 1.0,
+   "section": "mid",
+   "beats": []
+  },
+  {
+   "id": "s0006",
+   "src": "work/acceptance/e2e/media/clips/clip_03.mp4",
+   "name": "clip_03.mp4",
+   "src_in_f": 120,
+   "src_out_f": 165,
+   "tl_at_f": 481,
+   "tl_out_f": 526,
+   "speed": 1.0,
+   "section": "high",
+   "beats": []
+  },
+  {
+   "id": "s0007",
+   "src": "work/acceptance/e2e/media/clips/clip_04.mp4",
+   "name": "clip_04.mp4",
+   "src_in_f": 75,
+   "src_out_f": 120,
+   "tl_at_f": 526,
+   "tl_out_f": 571,
+   "speed": 1.0,
+   "section": "high",
+   "beats": []
+  },
+  {
+   "id": "s0008",
+   "src": "work/acceptance/e2e/media/clips/clip_01.mp4",
+   "name": "clip_01.mp4",
+   "src_in_f": 106,
+   "src_out_f": 151,
+   "tl_at_f": 571,
+   "tl_out_f": 616,
+   "speed": 1.0,
+   "section": "high",
+   "beats": []
+  },
+  {
+   "id": "s0009",
+   "src": "work/acceptance/e2e/media/clips/clip_04.mp4",
+   "name": "clip_04.mp4",
+   "src_in_f": 120,
+   "src_out_f": 164,
+   "tl_at_f": 616,
+   "tl_out_f": 660,
+   "speed": 1.0,
+   "section": "high",
+   "beats": []
+  }
+ ],
+ "packaging": {},
+ "render": {
+  "v_codec": "h264",
+  "crf": 18,
+  "preset": "medium",
+  "pix_fmt": "yuv420p",
+  "audio_codec": "aac",
+  "abitrate": "192k"
+ }
+}

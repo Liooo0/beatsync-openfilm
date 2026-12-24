@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "aspect": "16:9",
+  "skin": "tech-hud",
+  "stage": {
+    "width": 1920,
+    "height": 1080
+  },
+  "duration": 22.0,
+  "safe_area": {
+    "left": 0.06,
+    "right": 0.06,
+    "top": 0.06,
+    "bottom": 0.08
+  },
+  "slots": {
+    "title_card": {
+      "start": 0.0,
+      "end": 2.2,
+      "kicker": "BEATSYNC / 117 BPM",
+      "title": "节拍延时",
+      "subtitle": "16:9 · 22.00s"
+    },
+    "subtitle": {
+      "cues": [
+        {
+          "start": 0.05,
+          "end": 7.984,
+          "text": "铺陈 · 8.0s"
+        },
+        {
+          "start": 8.084,
+          "end": 15.972,
+          "text": "推进 · 8.0s"
+        },
+        {
+          "start": 16.072,
+          "end": 22.0,
+          "text": "高潮 · 8.0s"
+        }
+      ]
+    },
+    "chapter_callout": {
+      "start": 14.96,
+      "end": 19.8,
+      "index": "01",
+      "chapter": "高潮",
+      "note": "BGM 117.5 BPM · 自动切镜",
+      "note_start": 15.686,
+      "note_end": 18.59
+    },
+    "ending_card": {
+      "start": 19.8,
+      "end": 22.0,
+      "kicker": "END / 22 SEC",
+      "title": "节拍收束",
+      "subtitle": "117.5 BPM · 22.00s"
+    }
+  }
+}

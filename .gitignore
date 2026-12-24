@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+work/
+.cache/
+*.log
+
+# macOS
+.DS_Store
+
+# 打包/可编辑安装产物
+*.egg-info/
+build/
+dist/

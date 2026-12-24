@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "beatsync-openfilm"
+version = "1.0.0"
+description = "BGM beat/energy-synced timelapse engine with OpenFilm adapters"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Multimedia :: Video",
+  "Topic :: Multimedia :: Sound/Audio :: Analysis",
+]
+dependencies = [
+  "numpy>=1.23",
+  "scipy>=1.9",
+  "librosa>=0.10,<1",
+  "soundfile>=0.12",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[project.scripts]
+beatsync-openfilm = "beatsync_openfilm.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["beatsync_openfilm*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

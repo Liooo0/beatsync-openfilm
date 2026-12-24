@@ -51,6 +51,23 @@ def _is_num(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
+def project_fps(project: Dict[str, Any]) -> float:
+    """时间线的真实帧率。
+
+    OpenFilm 渲染器只认整数 fps（project.fps），但 23.976 / 29.97 这类
+    NTSC 帧率不能无损取整——截断成 23 会让帧号与秒数的换算整体偏移。
+    所以 timeline 里除了整数 `fps` 还会写一个 `fps_exact`；
+    换算优先用它，缺失时回退到整数 fps（兼容旧产物与外部手写时间线）。
+    """
+    exact = project.get("fps_exact")
+    if _is_num(exact) and float(exact) > 0.0:
+        return float(exact)
+    fps = project.get("fps")
+    if _is_num(fps) and int(fps) > 0:
+        return float(int(fps))
+    raise ContractError("project.fps 缺失或非正数")
+
+
 def _window_errors(prefix: str, start: Any, end: Any, duration: float) -> List[str]:
     if not _is_num(start) or not _is_num(end):
         return ["%s.start/end 必须是数字" % prefix]
@@ -288,7 +305,7 @@ def make_overlays(
 ) -> Dict[str, Any]:
     """Build an overlays.json aligned to a shipped template (or built-ins)."""
     project = timeline["project"]
-    fps = int(project["fps"])
+    fps = project_fps(project)
     aspect = str(project["aspect"])
     shots = timeline.get("shots") or []
     if not shots:
@@ -450,7 +467,7 @@ def to_openfilm_timeline(
     if errors:
         raise ContractError("内部 timeline 不合法: %s" % "; ".join(errors[:5]))
     project = timeline["project"]
-    fps = int(project["fps"])
+    fps = project_fps(project)
     shots = timeline["shots"]
     total_f = int(shots[-1]["tl_out_f"])
     fade_f = max(0, min(int(round(float(fade_out_sec) * fps)), total_f))

@@ -374,8 +374,14 @@ def verify_timeline(timeline: Dict[str, Any]) -> List[str]:
     """Return contract violations for an internal timeline; empty means OK."""
     errors: List[str] = []
     try:
-        fps = int(timeline["project"]["fps"])
-        target_sec = float(timeline["project"]["target_sec"])
+        project = timeline["project"]
+        # 优先用 fps_exact（非整数帧率），缺失时回退整数 fps（兼容旧产物）
+        exact = project.get("fps_exact")
+        if isinstance(exact, (int, float)) and not isinstance(exact, bool) and float(exact) > 0:
+            fps = float(exact)
+        else:
+            fps = int(project["fps"])
+        target_sec = float(project["target_sec"])
         shots = timeline.get("shots") or []
     except (KeyError, TypeError, ValueError) as exc:
         return ["timeline 缺少必要字段: %s" % exc]
@@ -500,7 +506,10 @@ def build_timeline(
         "kind": "beatsync.timeline",
         "generator": "beatsync-openfilm/1.0.0",
         "project": {
-            "fps": int(fps),
+            # OpenFilm 渲染器只认整数 fps；非整数帧率（23.976/29.97）额外记一份
+            # fps_exact，让本包内部与 verify 用真值换算，避免截断造成整体偏移。
+            "fps": int(round(fps)) if float(fps) != float(int(fps)) else int(fps),
+            "fps_exact": round(float(fps), 6),
             "aspect": aspect,
             "w": int(width),
             "h": int(height),

@@ -37,7 +37,7 @@ def run_demo(
     duration_sec: float = 24.0,
     clips: int = 4,
     clip_sec: float = 6.0,
-    fps: int = 30,
+    fps: float = 30.0,
     target_sec: float = 22.0,
     min_shot_sec: float = 1.2,
     max_shot_sec: float = 4.0,

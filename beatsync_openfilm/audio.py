@@ -40,6 +40,11 @@ DEFAULT_FRAME = 2048
 # this range are folded back into it when onset evidence supports the fold.
 TARGET_BPM_MIN = 60.0
 TARGET_BPM_MAX = 125.0
+# The band is a prior for octave selection, not a hard clamp.  A track at
+# 59.95 BPM should stay at 60-ish rather than be folded to 119.9, so the
+# identity candidate is allowed this far outside the band.  Halves, doubles and
+# quarters must still land strictly inside it.
+TARGET_BPM_MARGIN = 1.5
 _FOLD_FACTORS = (0.25, 0.5, 1.0, 2.0, 4.0)
 _ALIGN_TOL_SEC = 0.07
 
@@ -119,6 +124,79 @@ def _onset_interval_match(period_sec: float, onset_times: np.ndarray) -> float:
     return max(0.0, min(1.0, 1.0 - 2.0 * error))
 
 
+def _refine_tempo_from_frames(
+    beat_frames: np.ndarray,
+    sr: int,
+    hop_length: int,
+) -> Optional[Dict[str, Any]]:
+    """Least-squares tempo from the detected beat *frames*, not the FFT bin.
+
+    ``librosa.beat.beat_track`` reports tempo at the resolution of the onset
+    envelope, i.e. one lag per ``hop_length`` block.  At hop=512/22050 Hz one
+    frame is ~23 ms, so a 120 BPM click track (ideal lag 21.53 frames) can only
+    land on 21 or 22 frames -> 125.5 or 119.8 BPM.  With a 20 s track that is a
+    ~2.5 BPM error and ~120 ms of accumulated drift by the last beat.
+
+    Fitting a straight line to (beat index -> frame) recovers the period to a
+    fraction of a frame, because the regression uses *all* beats at once:
+    38 beats average the quantisation error down by sqrt(38).  The fit is
+    iterated with outlier rejection so a single mis-detected beat cannot drag
+    the slope.
+
+    Returns None when there are too few beats to fit anything trustworthy;
+    callers then keep the raw tempo.
+    """
+    frames = np.asarray(beat_frames, dtype=np.float64)
+    if frames.size < 6 or hop_length <= 0 or sr <= 0:
+        return None
+
+    total = int(frames.size)
+    # Original beat positions, NOT renumbered after each rejection: dropping an
+    # interior beat must leave a gap in the index axis, otherwise every later
+    # beat is off by one and the line can never be straight again.
+    positions = np.arange(frames.size, dtype=np.float64)
+    slope = intercept = 0.0
+    residual = np.zeros(0, dtype=np.float64)
+    for _ in range(3):
+        if frames.size < 6:
+            return None
+        slope, intercept = np.polyfit(positions, frames, 1)
+        if not np.isfinite(slope) or slope <= 0.0:
+            return None
+        residual = np.abs(frames - (slope * positions + intercept))
+        # One frame of slack, or a quarter beat, whichever is looser: real
+        # music has expressive timing, so a strict 1-frame cut would reject
+        # legitimate beats.
+        keep = residual <= max(1.0, 0.25 * slope)
+        if keep.all():
+            break
+        frames = frames[keep]
+        positions = positions[keep]
+        # Rejecting most of the beats means the line is being fitted to a
+        # coincidence rather than to a period.  Require a solid majority to
+        # survive; anything less is not a tempo.
+        if frames.size < max(6, int(0.6 * total)):
+            return None
+    else:
+        # Three rounds of rejection without converging: the "beats" are not
+        # actually periodic.  The caller is better off with the raw tempo.
+        return None
+
+    refined = 60.0 * float(sr) / (float(slope) * float(hop_length))
+    if not np.isfinite(refined) or refined <= 0.0:
+        return None
+    return {
+        "bpm": float(refined),
+        "frames_per_beat": float(slope),
+        "phase_frames": float(intercept),
+        "beats_used": int(frames.size),
+        "beats_total": total,
+        "max_residual_ms": round(
+            float(residual.max()) * float(hop_length) / float(sr) * 1000.0, 2
+        ),
+    }
+
+
 def _fold_tempo(
     raw_bpm: float,
     onset_env: np.ndarray,
@@ -145,9 +223,17 @@ def _fold_tempo(
     candidates: List[Dict[str, Any]] = []
     for factor in _FOLD_FACTORS:
         candidate = float(raw_bpm) * float(factor)
-        if candidate < TARGET_BPM_MIN - 1e-6 or candidate > TARGET_BPM_MAX + 1e-6:
+        is_identity = abs(float(factor) - 1.0) < 1e-9
+        margin = TARGET_BPM_MARGIN if is_identity else 0.0
+        if (
+            candidate < TARGET_BPM_MIN - margin - 1e-6
+            or candidate > TARGET_BPM_MAX + margin + 1e-6
+        ):
             continue
-        candidate = min(TARGET_BPM_MAX, max(TARGET_BPM_MIN, candidate))
+        if not is_identity:
+            # Folding always lands inside the band; the reported value is the
+            # in-band octave, not the raw one.
+            candidate = min(TARGET_BPM_MAX, max(TARGET_BPM_MIN, candidate))
         lag = 60.0 * float(sr) / (candidate * float(hop_length))
         ac_ratio = _autocorrelation_peak_ratio(ac, lag)
         if abs(factor - 1.0) < 1e-9:
@@ -189,6 +275,7 @@ def _fold_tempo(
         "fold_factor": round(float(chosen["factor"]), 4),
         "folded": abs(float(chosen["factor"]) - 1.0) > 1e-9,
         "target_range": [TARGET_BPM_MIN, TARGET_BPM_MAX],
+        "target_margin": TARGET_BPM_MARGIN,
         "onset_alignment": round(float(chosen["onset_alignment"]), 4),
         "onset_precision": round(float(chosen["precision"]), 4),
         "onset_recall": round(float(chosen["recall"]), 4),
@@ -467,12 +554,30 @@ def detect_beats(
     raw_times = librosa.frames_to_time(frames, sr=int(sr), hop_length=int(hop_length))
     raw_times = np.unique(np.clip(np.asarray(raw_times, dtype=np.float64), 0.0, duration))
 
+    # librosa reports tempo at the onset-envelope's frame resolution, which at
+    # hop=512/22050 Hz quantises 120 BPM to 117.5 and accumulates ~120 ms of
+    # drift over 20 s.  Fit the beat frames instead; keep the librosa value for
+    # diagnostics and comparison.
+    tempo_fit = _refine_tempo_from_frames(frames, int(sr), int(hop_length))
+    if tempo_fit is not None:
+        # Only trust the fit when it agrees with librosa within one octave
+        # boundary and a sane musical range; a wild fit means the beat frames
+        # are not periodic and should not override the analyser.
+        candidate = float(tempo_fit["bpm"])
+        if 30.0 <= candidate <= 300.0 and abs(candidate - raw_bpm) <= 0.12 * raw_bpm:
+            analyzed_bpm = candidate
+        else:
+            analyzed_bpm = raw_bpm
+            tempo_fit = None
+    else:
+        analyzed_bpm = raw_bpm
+
     if raw_times.size < 2:
-        if not np.isfinite(raw_bpm) or raw_bpm < 30.0 or raw_bpm > 300.0:
+        if not np.isfinite(analyzed_bpm) or analyzed_bpm < 30.0 or analyzed_bpm > 300.0:
             raise AudioAnalysisError(
-                "未能检测到稳定节拍（bpm=%s, beats=%d）" % (raw_bpm, raw_times.size)
+                "未能检测到稳定节拍（bpm=%s, beats=%d）" % (analyzed_bpm, raw_times.size)
             )
-        interval = 60.0 / raw_bpm
+        interval = 60.0 / analyzed_bpm
         raw_times = np.arange(0.0, max(interval, duration), interval, dtype=np.float64)
         raw_times = raw_times[raw_times <= duration]
     if raw_times.size < 2:
@@ -493,7 +598,7 @@ def detect_beats(
         onset_times = np.array([], dtype=np.float64)
 
     bpm, fold_factor, tempo_diagnostics = _fold_tempo(
-        raw_bpm,
+        analyzed_bpm,
         onset_env,
         onset_times,
         raw_times,
@@ -543,7 +648,16 @@ def detect_beats(
     tempo_confidence = max(0.0, min(1.0, 0.65 * alignment_f1 + 0.35 * ac_ratio))
 
     tempo_diagnostics = dict(tempo_diagnostics)
-    tempo_diagnostics.setdefault("raw_bpm", round(float(raw_bpm), 3))
+    tempo_diagnostics.setdefault("raw_bpm", round(float(analyzed_bpm), 3))
+    tempo_diagnostics["librosa_bpm"] = round(float(raw_bpm), 3)
+    if tempo_fit is not None:
+        tempo_diagnostics["tempo_fit"] = {
+            "bpm": round(float(tempo_fit["bpm"]), 3),
+            "frames_per_beat": round(float(tempo_fit["frames_per_beat"]), 4),
+            "beats_used": int(tempo_fit["beats_used"]),
+            "beats_total": int(tempo_fit["beats_total"]),
+            "max_residual_ms": float(tempo_fit["max_residual_ms"]),
+        }
     tempo_diagnostics["bpm"] = round(float(bpm), 3)
     tempo_diagnostics["fold_factor"] = round(float(fold_factor), 4)
     tempo_diagnostics["folded"] = abs(float(fold_factor) - 1.0) > 1e-9

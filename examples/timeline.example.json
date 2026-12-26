@@ -4,6 +4,7 @@
   "generator": "beatsync-openfilm/1.0.0",
   "project": {
     "fps": 30,
+    "fps_exact": 30.0,
     "aspect": "16:9",
     "w": 1920,
     "h": 1080,
@@ -21,7 +22,7 @@
     "src": "work/acceptance/e2e/media/bgm_120bpm_24s.wav",
     "duration_sec": 24.0,
     "sr": 22050,
-    "bpm": 117.454,
+    "bpm": 119.991,
     "beat_times": [
       1.0217,
       1.5325,
@@ -88,7 +89,47 @@
       20.5264,
       21.5249
     ],
-    "onset_count": 95
+    "onset_count": 95,
+    "tempo_confidence": 0.6921,
+    "tempo_fold_factor": 1.0,
+    "tempo_diagnostics": {
+      "raw_bpm": 119.991,
+      "bpm": 119.991,
+      "fold_factor": 1.0,
+      "folded": false,
+      "target_range": [
+        60.0,
+        125.0
+      ],
+      "target_margin": 1.5,
+      "onset_alignment": 0.6525,
+      "onset_precision": 1.0,
+      "onset_recall": 0.4842,
+      "autocorrelation": 0.7657,
+      "interval_match": 0.9577,
+      "score": 0.7379,
+      "librosa_bpm": 117.454,
+      "tempo_fit": {
+        "bpm": 119.991,
+        "frames_per_beat": 21.5349,
+        "beats_used": 46,
+        "beats_total": 46,
+        "max_residual_ms": 11.38
+      },
+      "start_bpm": null,
+      "confidence": 0.6921
+    },
+    "beat_drift": {
+      "expected_interval_sec": 0.500039,
+      "beats": 46,
+      "median_interval_sec": 0.510839,
+      "mean_interval_sec": 0.500003,
+      "interval_std_ms": 11.584,
+      "max_abs_deviation_ms": 12.384,
+      "tempo_bias_ms_per_min": -4.296,
+      "drift_ms_per_min": 4.296,
+      "drift_ppm": 71.6
+    }
   },
   "analysis": {
     "hop_length": 512,

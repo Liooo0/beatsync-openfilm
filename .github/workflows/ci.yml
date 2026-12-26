@@ -55,6 +55,12 @@ jobs:
       - name: End-to-end dry run
         run: python scripts/e2e_dryrun.py
 
+      # 陌生人入口：README 让新人跑的第一条命令。它属于 pytest 覆盖范围
+      # (tests/test_quickstart_demo.py)，但这里也单独跑一次，确保在干净的
+      # CI 环境里 --help / 退出码 / 输出格式都对。
+      - name: Quickstart demo
+        run: python examples/quickstart_demo.py
+
   build:
     runs-on: ubuntu-latest
     steps:

@@ -374,8 +374,14 @@ def verify_timeline(timeline: Dict[str, Any]) -> List[str]:
     """Return contract violations for an internal timeline; empty means OK."""
     errors: List[str] = []
     try:
-        fps = int(timeline["project"]["fps"])
-        target_sec = float(timeline["project"]["target_sec"])
+        project = timeline["project"]
+        # 优先用 fps_exact（非整数帧率），缺失时回退整数 fps（兼容旧产物）
+        exact = project.get("fps_exact")
+        if isinstance(exact, (int, float)) and not isinstance(exact, bool) and float(exact) > 0:
+            fps = float(exact)
+        else:
+            fps = int(project["fps"])
+        target_sec = float(project["target_sec"])
         shots = timeline.get("shots") or []
     except (KeyError, TypeError, ValueError) as exc:
         return ["timeline 缺少必要字段: %s" % exc]
@@ -459,6 +465,14 @@ def build_timeline(
         raise TimelineError("aspect 只能是 16:9 或 9:16")
     if fps <= 0:
         raise TimelineError("fps 必须为正数")
+    # OpenFilm 契约要求 fps 是正整数。小于 1 的帧率（0.4/0.5）能一路规划到底，
+    # 直到最后写 OpenFilm 契约时才炸——错误离输入太远，用户不知道是哪一步错了。
+    # 在入口就拦住，并说清楚这是契约限制而不是引擎限制。
+    if fps < 1.0:
+        raise TimelineError(
+            "fps 必须 >= 1：OpenFilm 契约的 project.fps 是正整数，"
+            "低于 1 的帧率无法表达（收到 %s）" % fps
+        )
     if width is None:
         width = 1920 if aspect == "16:9" else 1080
     if height is None:
@@ -500,7 +514,10 @@ def build_timeline(
         "kind": "beatsync.timeline",
         "generator": "beatsync-openfilm/1.0.0",
         "project": {
-            "fps": int(fps),
+            # OpenFilm 渲染器只认整数 fps；非整数帧率（23.976/29.97）额外记一份
+            # fps_exact，让本包内部与 verify 用真值换算，避免截断造成整体偏移。
+            "fps": int(round(fps)) if float(fps) != float(int(fps)) else int(fps),
+            "fps_exact": round(float(fps), 6),
             "aspect": aspect,
             "w": int(width),
             "h": int(height),

@@ -2,13 +2,14 @@
  "version": 1,
  "project": {
   "fps": 30,
+  "fps_exact": 30.0,
   "aspect": "16:9",
   "w": 1920,
   "h": 1080
  },
  "bgm": {
   "src": "work/acceptance/e2e/media/bgm_120bpm_24s.wav",
-  "bpm": 117.454,
+  "bpm": 119.991,
   "in_f": 0,
   "out_f": 660,
   "fade_out_f": 45,

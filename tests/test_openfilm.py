@@ -22,7 +22,9 @@ from tests.conftest import clone
 def test_openfilm_contract_exact_fields(built):
     of = to_openfilm_timeline(built)
     assert set(of) == {"version", "project", "bgm", "clips", "packaging", "render"}
-    assert set(of["project"]) == {"fps", "aspect", "w", "h"}
+    # fps_exact 是给非整数帧率用的精确值；整数帧率下它也总是存在，
+    # 下游可以无条件读它而不必先判断。
+    assert set(of["project"]) == {"fps", "aspect", "w", "h", "fps_exact"}
     assert set(of["bgm"]) == {"src", "bpm", "in_f", "out_f", "fade_out_f", "sections"}
     assert set(of["clips"][0]) == {
         "id", "src", "name", "src_in_f", "src_out_f", "tl_at_f", "tl_out_f",

@@ -1,16 +1,16 @@
 {
   "ok": true,
-  "generated_at": "2026-11-29T18:21:12+00:00",
+  "generated_at": "2026-12-24T15:15:25+00:00",
   "commands": [
     "python3 -m beatsync_openfilm synth --out work/acceptance/e2e/media/bgm_120bpm_24s.wav --bpm 120.0 --duration 24.0",
     "python3 -m beatsync_openfilm build --bgm work/acceptance/e2e/media/bgm_120bpm_24s.wav --clips-dir work/acceptance/e2e/media/clips --out-dir work/acceptance/e2e/stage --target-sec 22.0 --fps 30 --aspect 16:9 --min-shot-sec 1.2 --max-shot-sec 4.0",
-    "python3 -m beatsync_openfilm adapt --timeline work/acceptance/e2e/stage/timeline.json --out-dir work/acceptance/e2e/openfilm --section-subtitles --overlay-template $BEATSYNC_OVERLAY_DIR/16x9-tech-hud/overlays.json"
+    "python3 -m beatsync_openfilm adapt --timeline work/acceptance/e2e/stage/timeline.json --out-dir work/acceptance/e2e/openfilm --section-subtitles --overlay-template work/acceptance/_tmpl/overlays.json"
   ],
   "inputs": {
     "bgm": "work/acceptance/e2e/media/bgm_120bpm_24s.wav",
     "clips_dir": "work/acceptance/e2e/media/clips",
     "clips": 4,
-    "overlay_template": "$BEATSYNC_OVERLAY_DIR/16x9-tech-hud/overlays.json"
+    "overlay_template": "work/acceptance/_tmpl/overlays.json"
   },
   "outputs": {
     "timeline": "work/acceptance/e2e/stage/timeline.json",
@@ -19,7 +19,7 @@
     "acceptance": "work/acceptance/e2e/acceptance.json"
   },
   "summary": {
-    "bpm": 117.454,
+    "bpm": 119.991,
     "shots": 9,
     "sections": 3,
     "total_sec": 22.0,

@@ -17,9 +17,9 @@
     "title_card": {
       "start": 0.0,
       "end": 2.2,
-      "kicker": "BEATSYNC / 117 BPM",
-      "title": "节拍延时",
-      "subtitle": "16:9 · 22.00s"
+      "kicker": "BEATSYNC / DEMO",
+      "title": "节拍延时演示",
+      "subtitle": "16:9 · 合成素材"
     },
     "subtitle": {
       "cues": [
@@ -45,7 +45,7 @@
       "end": 19.8,
       "index": "01",
       "chapter": "高潮",
-      "note": "BGM 117.5 BPM · 自动切镜",
+      "note": "BGM 120.0 BPM · 自动切镜",
       "note_start": 15.686,
       "note_end": 18.59
     },
@@ -54,7 +54,7 @@
       "end": 22.0,
       "kicker": "END / 22 SEC",
       "title": "节拍收束",
-      "subtitle": "117.5 BPM · 22.00s"
+      "subtitle": "120.0 BPM · 22.00s"
     }
   }
 }

@@ -32,12 +32,28 @@ def _load_json(path: Path) -> Dict[str, Any]:
     return data
 
 
+def _positive_fps(raw: str) -> float:
+    """argparse 的类型转换器：接受 23.976 / 29.97 这类非整数帧率。
+
+    整数写法（30）仍然可用，返回值统一是 float，内部计算精度不受影响。
+    非正数或无法解析时由 argparse 报标准错误。
+    """
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError("帧率必须是数字: %r" % (raw,))
+    if not (value > 0.0) or value != value or value in (float("inf"),):
+        raise argparse.ArgumentTypeError("帧率必须为有限正数: %r" % (raw,))
+    return value
+
+
 def _add_build_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--bgm", required=True, type=Path, help="BGM 音频文件")
     parser.add_argument("--clips-dir", required=True, type=Path, help="视频素材目录")
     parser.add_argument("--out-dir", required=True, type=Path, help="输出目录")
     parser.add_argument("--target-sec", type=float, default=30.0, help="成片目标秒数")
-    parser.add_argument("--fps", type=int, default=30, help="帧率（默认 30）")
+    parser.add_argument("--fps", type=_positive_fps, default=30.0,
+                        help="帧率，支持非整数如 23.976 / 29.97（默认 30）")
     parser.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
     parser.add_argument("--width", type=int, default=None, help="画布宽（默认按 aspect）")
     parser.add_argument("--height", type=int, default=None, help="画布高（默认按 aspect）")
@@ -353,7 +369,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--duration", type=float, default=24.0)
     p.add_argument("--clips", type=int, default=4)
     p.add_argument("--clip-sec", type=float, default=6.0)
-    p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--fps", type=_positive_fps, default=30.0,
+                   help="帧率，支持非整数如 23.976 / 29.97（默认 30）")
     p.add_argument("--target-sec", type=float, default=22.0)
     p.add_argument("--min-shot-sec", type=float, default=1.2)
     p.add_argument("--max-shot-sec", type=float, default=4.0)
